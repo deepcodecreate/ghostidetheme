@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""بر اساس نام هر تم (پوشه)، داده‌های آن را می‌خواند و در theme.json ذخیره می‌کند."""
-
 import os
-import re
 import json
+from urllib.parse import quote
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 THEME_JSON = os.path.join(BASE_DIR, "theme.json")
 
-REPO_OWNER = "HanzoDev30"
-REPO_NAME = "themes"
+REPO_OWNER = "deepcodecreate"
+REPO_NAME = "ghostidetheme"
 REPO_BRANCH = "main"
+PATH_PREFIX = "themes/"
 
 ICON_NAME = "icon.png"
 
@@ -24,34 +23,26 @@ WALLPAPER_NAMES = [
 
 
 def find_icon(folder_path):
-    """فایل icon.png را داخل پوشه پیدا می‌کند."""
-    path = os.path.join(folder_path, ICON_NAME)
-    if os.path.isfile(path):
+    if os.path.isfile(os.path.join(folder_path, ICON_NAME)):
         return ICON_NAME
     return ""
 
 
 def find_wallpaper(folder_path):
-    """تصویر پس‌زمینه (wallpaper) را داخل پوشه پیدا می‌کند."""
     for name in WALLPAPER_NAMES:
-        path = os.path.join(folder_path, name)
-        if os.path.isfile(path):
+        if os.path.isfile(os.path.join(folder_path, name)):
             return name
     for fname in sorted(os.listdir(folder_path)):
-        if fname.lower().startswith("wallpaper") or fname.lower().startswith(
-            "backgeound"
-        ):
+        if fname.lower().startswith(("wallpaper", "backgeound")):
             return fname
     return ""
 
 
 def find_gth(folder_path):
-    """نام فایل .gth را در پوشه پیدا می‌کند."""
     for fname in sorted(os.listdir(folder_path)):
         if fname.lower().endswith(".gth"):
-            path = os.path.join(folder_path, fname)
             try:
-                with open(path, "r", encoding="utf-8") as f:
+                with open(os.path.join(folder_path, fname), "r", encoding="utf-8") as f:
                     f.read()
                 return fname
             except (UnicodeDecodeError, OSError):
@@ -60,20 +51,20 @@ def find_gth(folder_path):
 
 
 def find_doc(folder_path):
-    """فایل .md (سند/توضیحات تم) را در پوشه پیدا می‌کند."""
     for fname in sorted(os.listdir(folder_path)):
         if fname.lower().endswith(".md"):
             return fname
     return ""
 
 
-def gth_download_link(gth_name):
-    """لینک مستقیم دانلود فایل .gth را می‌سازد."""
-    return f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{REPO_BRANCH}/{gth_name}"
+def download_link(folder, file_name):
+    if not file_name:
+        return ""
+    rel = quote(PATH_PREFIX + folder + "/" + file_name)
+    return f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{REPO_BRANCH}/{rel}"
 
 
 def autoversion(current):
-    """شماره نسخه را در صورت تغییر افزایش می‌دهد."""
     try:
         return int(current) + 1
     except (TypeError, ValueError):
@@ -81,7 +72,6 @@ def autoversion(current):
 
 
 def existing_entries():
-    """تعداد ورودی‌های قبلی را برای ساخت نسخه جدید می‌خواند."""
     try:
         with open(THEME_JSON, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -91,16 +81,12 @@ def existing_entries():
 
 
 def main():
-    entries = existing_entries()
-
-    # برای افزایش نسخه، نام تم‌های قبلی را نگه می‌داریم
-    previous = {e.get("name"): e for e in entries if isinstance(e, dict)}
-
+    previous = {e.get("name"): e for e in existing_entries() if isinstance(e, dict)}
     result = []
 
     for folder in sorted(os.listdir(BASE_DIR)):
         folder_path = os.path.join(BASE_DIR, folder)
-        if not os.path.isdir(folder_path) or folder in (".git",):
+        if not os.path.isdir(folder_path) or folder.startswith("."):
             continue
 
         wallpaper = find_wallpaper(folder_path)
@@ -109,49 +95,23 @@ def main():
         doc_name = find_doc(folder_path)
 
         old = previous.get(folder, {})
-        version = autoversion(old.get("version", 0))
-
         entry = {
             "name": folder,
-            "icon": gth_download_link(os.path.join(folder, icon_name))
-            if icon_name
-            else gth_download_link(os.path.join(folder, wallpaper))
-            if wallpaper
-            else "",
-            "doc": gth_download_link(os.path.join(folder, doc_name))
-            if doc_name
-            else "",
-            "version": version,
+            "icon": download_link(folder, icon_name or wallpaper),
+            "doc": download_link(folder, doc_name),
+            "version": autoversion(old.get("version", 0)),
             "devname": "ghost",
-            "linkdownload": gth_download_link(os.path.join(folder, gth_name))
-            if gth_name
-            else "",
+            "linkdownload": download_link(folder, gth_name),
         }
         result.append(entry)
 
     with open(THEME_JSON, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
 
-    print(f"✓ {len(result)} تم در {THEME_JSON} ذخیره شد:")
-    print(f"{len(result)} save in theme by {THEME_JSON}")
+    print(f"{len(result)} themes saved in {THEME_JSON}")
     for e in result:
         print(f"  - {e['name']}  (version {e['version']})")
 
 
 if __name__ == "__main__":
     main()
-    
-    
-    
-"""
-
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-این یک متن آزمایشی هست برای ترجمه کردن پیاپ
-
-"""
